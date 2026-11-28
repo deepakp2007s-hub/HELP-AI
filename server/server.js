@@ -9,8 +9,7 @@ const PORT = process.env.PORT || 5000
 // Allowed Frontend Origins
 const allowedOrigins = [
   'http://localhost:5173',
-  'https://help-ai-neon.vercel.app',
-  'https://help-g0qp4fpwr-deepakp2007s-5388s-projects.vercel.app'
+  'https://help-aiapp.vercel.app'
 ]
 
 // Middleware

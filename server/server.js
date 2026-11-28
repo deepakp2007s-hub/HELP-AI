@@ -6,14 +6,31 @@ require('dotenv').config()
 const app = express()
 const PORT = process.env.PORT || 5000
 
+// Allowed Frontend Origins
+const allowedOrigins = [
+  'http://localhost:5173',
+  'https://help-ai-neon.vercel.app',
+  'https://help-g0qp4fpwr-deepakp2007s-5388s-projects.vercel.app'
+]
+
 // Middleware
 app.use(cors({
-  origin: 'http://localhost:5173'
+  origin: (origin, callback) => {
+    // Allow requests without an Origin header (health checks, tools)
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true)
+    }
+
+    console.log('Blocked CORS origin:', origin)
+    return callback(new Error('Not allowed by CORS'))
+  },
+  methods: ['GET', 'POST', 'OPTIONS'],
+  allowedHeaders: ['Content-Type']
 }))
 
 app.use(express.json({ limit: '1mb' }))
 
-// Health check
+// Health Check
 app.get('/', (req, res) => {
   res.json({
     success: true,
@@ -28,7 +45,6 @@ app.post('/api/chat', async (req, res) => {
   try {
     const { message } = req.body || {}
 
-    // Validate message
     if (typeof message !== 'string' || !message.trim()) {
       return res.status(400).json({
         success: false,
@@ -36,15 +52,13 @@ app.post('/api/chat', async (req, res) => {
       })
     }
 
-    // Check API key
     if (!process.env.OPENROUTER_API_KEY) {
       return res.status(500).json({
         success: false,
-        message: 'OPENROUTER_API_KEY is missing in server/.env'
+        message: 'OPENROUTER_API_KEY is missing in Render environment variables.'
       })
     }
 
-    // OpenRouter API request
     const response = await fetch(
       'https://openrouter.ai/api/v1/chat/completions',
       {
@@ -52,7 +66,7 @@ app.post('/api/chat', async (req, res) => {
         headers: {
           'Authorization': `Bearer ${process.env.OPENROUTER_API_KEY}`,
           'Content-Type': 'application/json',
-          'HTTP-Referer': 'http://localhost:5173',
+          'HTTP-Referer': 'https://help-ai-neon.vercel.app',
           'X-OpenRouter-Title': 'HELP AI'
         },
         body: JSON.stringify({
@@ -73,7 +87,6 @@ app.post('/api/chat', async (req, res) => {
 
     const data = await response.json()
 
-    // Handle API errors
     if (!response.ok) {
       console.error('OpenRouter API Error:', data?.error || response.status)
 
@@ -95,18 +108,18 @@ app.post('/api/chat', async (req, res) => {
     })
 
   } catch (error) {
-    console.error('========== OPENROUTER ERROR ==========')
+    console.error('========== HELP AI ERROR ==========')
     console.error('Message:', error.message)
-    console.error('======================================')
+    console.error('===================================')
 
     return res.status(500).json({
       success: false,
-      message: 'OpenRouter AI could not generate a response. Check the backend terminal.'
+      message: 'HELP AI could not generate a response. Please try again.'
     })
   }
 })
 
-// Unknown route
+// Unknown Route
 app.use((req, res) => {
   res.status(404).json({
     success: false,
@@ -114,11 +127,11 @@ app.use((req, res) => {
   })
 })
 
-// Start server
+// Start Server
 app.listen(PORT, () => {
   console.log('================================')
   console.log('HELP AI Backend Started')
-  console.log(`Server: http://localhost:${PORT}`)
+  console.log(`Server running on port ${PORT}`)
   console.log(`AI Model: ${process.env.OPENROUTER_MODEL || 'openrouter/free'}`)
   console.log('================================')
 })

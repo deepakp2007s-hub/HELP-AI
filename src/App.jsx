@@ -14,10 +14,14 @@ import {
   Menu,
   Sparkles,
   PanelLeftClose,
+  X,
 } from 'lucide-react'
 import './App.css'
 
-const API_URL = 'http://localhost:5000/api/chat'
+// Render Backend API
+const API_URL =
+  import.meta.env.VITE_API_URL ||
+  'https://help-ai.onrender.com/api/chat'
 
 function App() {
   const [message, setMessage] = useState('')
@@ -25,8 +29,10 @@ function App() {
   const [activeTool, setActiveTool] = useState('Chat')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [sidebarOpen, setSidebarOpen] = useState(false)
 
   const messagesEndRef = useRef(null)
+  const textareaRef = useRef(null)
 
   const tools = [
     { name: 'Chat', icon: MessageSquare },
@@ -38,7 +44,7 @@ function App() {
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({
-      behavior: 'smooth'
+      behavior: 'smooth',
     })
   }, [messages, loading])
 
@@ -47,12 +53,11 @@ function App() {
 
     if (!text || loading) return
 
-    const userMessage = {
-      text,
-      role: 'user'
-    }
+    setMessages((prev) => [
+      ...prev,
+      { text, role: 'user' },
+    ])
 
-    setMessages((prev) => [...prev, userMessage])
     setMessage('')
     setError('')
     setLoading(true)
@@ -61,18 +66,20 @@ function App() {
       const response = await fetch(API_URL, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          message: text
-        })
+          message: text,
+        }),
       })
 
       const data = await response.json()
 
       if (!response.ok || !data.success) {
         throw new Error(
-          data.message || 'Unable to get AI response.'
+          data.message ||
+          data.error ||
+          'Unable to get AI response.'
         )
       }
 
@@ -80,18 +87,19 @@ function App() {
         ...prev,
         {
           text: data.reply,
-          role: 'assistant'
-        }
+          role: 'assistant',
+        },
       ])
-
     } catch (err) {
       console.error('HELP AI Error:', err)
 
       setError(
-        err.message || 'Unable to connect to HELP AI server.'
+        err.message ||
+        'Unable to connect to HELP AI server. Please try again.'
       )
     } finally {
       setLoading(false)
+      textareaRef.current?.focus()
     }
   }
 
@@ -101,24 +109,65 @@ function App() {
     setMessages([])
     setMessage('')
     setError('')
+    setSidebarOpen(false)
+  }
+
+  const selectTool = (toolName) => {
+    setActiveTool(toolName)
+    setSidebarOpen(false)
+    setError('')
   }
 
   return (
     <div className="help-app">
-      <aside className="sidebar">
+
+      {/* Mobile Overlay */}
+      {sidebarOpen && (
+        <div
+          className="sidebar-overlay"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
+      {/* Sidebar */}
+      <aside
+        className={`sidebar ${sidebarOpen ? 'sidebar-open' : ''}`}
+      >
         <div className="brand">
-          <div className="brand-icon"><Bot size={25} /></div>
+          <div className="brand-icon">
+            <Bot size={25} />
+          </div>
+
           <div>
             <h2>HELP AI</h2>
             <span>Your AI Workspace</span>
           </div>
-          <button className="icon-btn">
+
+          <button
+            className="icon-btn sidebar-close"
+            onClick={() => setSidebarOpen(false)}
+            type="button"
+            aria-label="Close sidebar"
+          >
+            <X size={19} />
+          </button>
+
+          <button
+            className="icon-btn desktop-sidebar-close"
+            type="button"
+            aria-label="Sidebar control"
+          >
             <PanelLeftClose size={19} />
           </button>
         </div>
 
-        <button className="new-chat" onClick={newChat}>
-          <Plus size={19} /> New Chat
+        <button
+          className="new-chat"
+          onClick={newChat}
+          type="button"
+        >
+          <Plus size={19} />
+          New Chat
         </button>
 
         <p className="side-label">WORKSPACE</p>
@@ -135,7 +184,8 @@ function App() {
                     ? 'tool active'
                     : 'tool'
                 }
-                onClick={() => setActiveTool(tool.name)}
+                onClick={() => selectTool(tool.name)}
+                type="button"
               >
                 <Icon size={19} />
                 <span>{tool.name}</span>
@@ -145,12 +195,14 @@ function App() {
         </nav>
 
         <div className="sidebar-bottom">
-          <button className="tool">
-            <Settings size={19} /> Settings
+          <button className="tool" type="button">
+            <Settings size={19} />
+            Settings
           </button>
 
           <div className="profile">
             <div className="avatar">H</div>
+
             <div>
               <strong>Help AI User</strong>
               <span>Personal Workspace</span>
@@ -159,9 +211,17 @@ function App() {
         </div>
       </aside>
 
+      {/* Main Area */}
       <main className="main-area">
+
+        {/* Topbar */}
         <header className="topbar">
-          <button className="icon-btn mobile-menu">
+          <button
+            className="icon-btn mobile-menu"
+            onClick={() => setSidebarOpen(true)}
+            type="button"
+            aria-label="Open menu"
+          >
             <Menu />
           </button>
 
@@ -170,18 +230,25 @@ function App() {
           </div>
 
           <div className="top-actions">
-            <span className="status-dot"></span>
+            <span className="status-dot" />
+
             <span className="online-text">
               {loading ? 'AI Thinking...' : 'AI Ready'}
             </span>
 
-            <button className="upgrade-btn">
-              <Sparkles size={15} /> Pro Features
+            <button
+              className="upgrade-btn"
+              type="button"
+            >
+              <Sparkles size={15} />
+              Pro Features
             </button>
           </div>
         </header>
 
+        {/* Chat Area */}
         <section className="chat-area">
+
           {messages.length === 0 ? (
             <div className="welcome">
               <div className="welcome-icon">
@@ -202,42 +269,67 @@ function App() {
               </p>
 
               <div className="suggestions">
-                <button onClick={() => setMessage('Help me write a React application')}>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setMessage('Help me write a React application')
+                  }
+                >
                   <Code2 />
                   <strong>Build with code</strong>
                   <span>Create and debug your projects</span>
                 </button>
 
-                <button onClick={() => setMessage('Explain a topic in simple words')}>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setMessage('Explain a topic in simple words')
+                  }
+                >
                   <MessageSquare />
                   <strong>Learn something</strong>
                   <span>Understand difficult topics</span>
                 </button>
 
-                <button onClick={() => setMessage('Help me research a topic')}>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setMessage('Help me research a topic')
+                  }
+                >
                   <Search />
                   <strong>Research ideas</strong>
                   <span>Explore information and ideas</span>
                 </button>
 
-                <button onClick={() => setMessage('Help me understand an image')}>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setMessage('Help me understand an image')
+                  }
+                >
                   <Image />
                   <strong>Understand images</strong>
                   <span>Explore visual information</span>
                 </button>
+
               </div>
             </div>
           ) : (
             <div className="messages">
+
               {messages.map((item, index) => (
                 <div
                   className={`message ${item.role}`}
                   key={index}
                 >
                   <div className="message-avatar">
-                    {item.role === 'user'
-                      ? 'U'
-                      : <Bot size={19} />}
+                    {item.role === 'user' ? (
+                      'U'
+                    ) : (
+                      <Bot size={19} />
+                    )}
                   </div>
 
                   <div className="message-content">
@@ -261,9 +353,12 @@ function App() {
               <div ref={messagesEndRef} />
             </div>
           )}
+
         </section>
 
+        {/* Composer */}
         <div className="composer-wrap">
+
           {error && (
             <div className="error-message" role="alert">
               {error}
@@ -271,11 +366,17 @@ function App() {
           )}
 
           <div className="composer">
+
             <textarea
+              ref={textareaRef}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
+                if (
+                  e.key === 'Enter' &&
+                  !e.shiftKey &&
+                  !e.nativeEvent.isComposing
+                ) {
                   e.preventDefault()
                   sendMessage()
                 }
@@ -286,15 +387,25 @@ function App() {
             />
 
             <div className="composer-footer">
+
               <div className="composer-tools">
-                <button title="Attach file" type="button">
+                <button
+                  title="Attach file"
+                  type="button"
+                  disabled
+                >
                   <Paperclip size={18} />
                 </button>
+
                 <span>AI workspace</span>
               </div>
 
               <div className="composer-actions">
-                <button title="Voice input" type="button">
+                <button
+                  title="Voice input"
+                  type="button"
+                  disabled
+                >
                   <Mic size={18} />
                 </button>
 
@@ -308,12 +419,14 @@ function App() {
                   <Send size={18} />
                 </button>
               </div>
+
             </div>
           </div>
 
           <p className="disclaimer">
             Help AI can make mistakes. Check important information.
           </p>
+
         </div>
       </main>
     </div>
